@@ -28,30 +28,6 @@ static LinkGoal goal_for_state(uint8_t s)
   }
 }
 
-struct TargetBearing
-{
-  float bearing_rad;
-  float center_x;
-  float image_width;
-};
-
-inline std::optional<TargetBearing> make_target_bearing(
-    float center_x,
-    float image_width,
-    float hfov_rad
-  )
-{
-  if(!(image_width > 0.0F))                             { return std::nullopt; }
-  if(!(hfov_rad > 0.0F) || !(hfov_rad < 3.14159276F))   { return std::nullopt; }
-  if(!(center_x >= 0.0F) || !(center_x <= image_width)) { return std::nullopt; }
-
-  const float half_w = image_width * 0.5F;
-  const float f_pix  = half_w / std::tan(hfov_rad * 0.5F);
-
-  return TargetBearing{ std::atan((center_x - half_w) / f_pix), center_x, image_width };
-}
-
-
 class VehicleInterfaceNode : public rclcpp::Node
 {
 public:
@@ -105,6 +81,12 @@ public:
       [this](uav_interfaces::msg::TargetIntent::ConstSharedPtr msg) {
         intent_watch_.mark_seen(tick_);
         set_goal(goal_for_state(msg->state));
+
+        if (!msg->target_valid) {
+          target_.reset();
+          return;
+        }
+        target_ = make_target_bearing(msg->center_x, msg->image_width, hfov_rad_);
       }
     );
 
@@ -179,6 +161,22 @@ private:
       this->get_logger(), *this->get_clock(), 1000,
       "tick=%lu goal=%s arming=%d nav=%d failsafe=%d",
       tick_, to_string(goal_), arming_state_, nav_state_, (int)failsafe_);
+
+    if (target_.has_value()) {
+      const TargetBearing& t = *target_;
+      RCLCPP_INFO_THROTTLE(
+        this->get_logger(), *this->get_clock(), 1000,
+        "[M1] cx=%6.1f W=%.0f bearing=%+7.3f rad (%+6.1f deg)",
+        static_cast<double>(t.center_x),
+        static_cast<double>(t.image_width),
+        static_cast<double>(t.bearing_rad),
+        static_cast<double>(t.bearing_rad) * 57.29578
+      );
+    } else {
+      RCLCPP_INFO_THROTTLE(
+        this->get_logger(), *this->get_clock(), 1000, "[M1] no target"
+      );
+    }
 
   }
 
