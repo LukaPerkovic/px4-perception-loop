@@ -1,4 +1,6 @@
 #include <chrono>
+#include <optional>
+#include <string>
 
 #include <rclcpp/rclcpp.hpp>
 #include <vision_msgs/msg/detection2_d_array.hpp>
@@ -32,7 +34,7 @@ static std::optional<TargetObs> find_target(
     const auto& hyp = det.results.front().hypothesis;
     
     if (hyp.class_id != want_class) { continue; }
-    if (hyp.score     < conf_min_ ) { continue; }
+    if (hyp.score     < conf_min) { continue; }
 
     return TargetObs{
       static_cast<float>(det.bbox.center.position.x),
@@ -75,32 +77,35 @@ private:
     uav_interfaces::msg::TargetIntent msg;
     msg.header.stamp = now();
     msg.state = to_msg_state(state_);
-    msg.target_valid = false;
-    intent_pub_->publish(msg);
-  }
+    msg.target_valid = to_msg_state(state_);
 
-  bool frame_has_target(const vision_msgs::msg::Detection2DArray & msg) const
-  {
-    for (const auto & d : msg.detections) {
-      if (d.results.empty()) {continue;}
-      const auto & h = d.results[0].hypothesis;
-      if (h.score >= conf_min_ && h.class_id == target_class_) {return true;}
+    if (msg.target_valid) {
+      const TargetObs& t = *last_target_;
+      msg.center_x       = t.center_x;
+      msg.center_y       = t.center_y;
+      msg.size_x         = t.size_x;
+      msg.size_y         = t.size_y;
+      msg.score          = t.score;
+      msg.image_width    = t.image_width;
+      msg.image_height   = t.image_height;
     }
 
-    return false;
+    intent_pub_->publish(msg);
   }
 
   void on_detections(vision_msgs::msg::Detection2DArray::ConstSharedPtr msg)
   {
-    const Event e = filter_.check_validity(valid);
-    const State next = next_state(state_, e);
-    
+
     const std::optional<TargetObs> found = 
     find_target(*msg, target_class_, conf_min_, image_width_, image_height_);
     if (found.has_value()) {
       last_target_ = found;
     }
-    const bool valid = frame_has_target(*msg);
+
+    const bool  valid = found.has_value();
+    const Event e     = filter_.check_validity(valid);
+    const State next  = next_state(state_, e);
+    
     
     if (next != state_) {
       RCLCPP_INFO(get_logger(), "state %s -> %s", to_string(state_), to_string(next));
@@ -114,10 +119,15 @@ private:
     );
   }
 
+  std::optional<TargetObs> last_target_ {};
+
   FrameFilter filter_;
   State state_ {State::SEARCH};
+
   double conf_min_ {0.6};
   std::string target_class_ {"0"};
+  float image_width_ {640.F};
+  float image_height_ {360.F};
 
   rclcpp::Publisher<uav_interfaces::msg::TargetIntent>::SharedPtr intent_pub_;
   rclcpp::TimerBase::SharedPtr intent_timer_;

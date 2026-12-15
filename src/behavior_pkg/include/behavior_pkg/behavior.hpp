@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdexcept>
+
 enum class State {SEARCH, TRACK};
 
 enum class Event {TARGET_CONFIRMED, TARGET_LOST, NO_EVENT};
@@ -29,7 +31,7 @@ inline const char * to_string(State s)
       return "TRACK";
   }
 
-  return "SEARCH";
+  return "UNKNOWN";
 }
 
 struct TargetObs {
@@ -49,7 +51,7 @@ public:
   : n_(frames_to_confirm), m_(frames_to_drop)
   {
     if (n_ < 1 || m_ < 1) {
-      throw;       // placeholder until I figure out what logger I put here (ros or regular)
+      throw std::invalid_argument("FrameFilter: frames_to_confirm and frames_to_drop must be >= 1");
     }
   }
 

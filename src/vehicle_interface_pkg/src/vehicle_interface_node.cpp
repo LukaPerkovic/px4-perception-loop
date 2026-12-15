@@ -61,7 +61,6 @@ public:
       qos,
       [this](px4_msgs::msg::VehicleStatus::ConstSharedPtr msg) {
 
-        status_seen_ = true;
         status_watch_.mark_seen(tick_);
 
         if (msg->arming_state != arming_state_ || msg->nav_state != nav_state_) {
@@ -80,7 +79,6 @@ public:
     intent_sub_ = create_subscription<uav_interfaces::msg::TargetIntent>(
       "target_intent", 10,
       [this](uav_interfaces::msg::TargetIntent::ConstSharedPtr msg) {
-        intent_seen_ = true;
         intent_watch_.mark_seen(tick_);
         set_goal(goal_for_state(msg->state));
       }
@@ -139,9 +137,7 @@ private:
     }
 
     const Freshness fi = intent_watch_.check(tick_, kIntentTimeoutTicks);
-    if (intent_seen_ &&
-      fi == Freshness::STALE &&
-      goal_ == LinkGoal::FLYING)
+    if (fi == Freshness::STALE && goal_ == LinkGoal::FLYING)
     {
       RCLCPP_WARN(get_logger(), "intent_stale - landing");
       set_goal(LinkGoal::LANDING);
@@ -222,7 +218,7 @@ private:
   void reconcile(uint64_t timestamp)
   {
 
-    if (!status_seen_ || status_blind_) {
+    if (status_watch_.check(tick_, kStatusStaleTicks) != Freshness::FRESH || status_blind_) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 2000,
         "no VehicleStatus - not commanding");
@@ -327,7 +323,6 @@ private:
   // --- Observed ---
   uint8_t arming_state_              {0};
   uint8_t nav_state_                 {0};
-  bool status_seen_               {false};
   bool failsafe_                  {false};
   std::optional<NedPoint> local_pos_ {};
   std::optional<float> ground_z_  {};
@@ -337,7 +332,6 @@ private:
   std::optional<NedPoint> hold_ {};
 
   // --- Bookkeeping ---
-  bool intent_seen_  {false};
   bool status_blind_ {false};
   bool surrendered_  {false};
 
