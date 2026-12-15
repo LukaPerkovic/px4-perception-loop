@@ -28,6 +28,29 @@ static LinkGoal goal_for_state(uint8_t s)
   }
 }
 
+struct TargetBearing
+{
+  float bearing_rad;
+  float center_x;
+  float image_width;
+};
+
+inline std::optional<TargetBearing> make_target_bearing(
+    float center_x,
+    float image_width,
+    float hfov_rad
+  )
+{
+  if(!(image_width > 0.0F))                             { return std::nullopt; }
+  if(!(hfov_rad > 0.0F) || !(hfov_rad < 3.14159276F))   { return std::nullopt; }
+  if(!(center_x >= 0.0F) || !(center_x <= image_width)) { return std::nullopt; }
+
+  const float half_w = image_width * 0.5F;
+  const float f_pix  = half_w / std::tan(hfov_rad * 0.5F);
+
+  return TargetBearing{ std::atan((center_x - half_w) / f_pix), center_x, image_width };
+}
+
 
 class VehicleInterfaceNode : public rclcpp::Node
 {
@@ -39,6 +62,7 @@ public:
 
     takeoff_alt_m_ = declare_parameter<double>("takeoff_alt_m", 2.0);
     auto_recover_ = declare_parameter<bool>("auto_recover_from_failsafe", false);
+    hfov_rad_ = static_cast<float>(declare_parameter<double>("hfov_rad", 2.0));
 
     RCLCPP_INFO(
       get_logger(), "params: takoff_alt=%.2f m auto_recover=%s",
@@ -344,8 +368,10 @@ private:
   StreamWatch pos_watch_;
 
   // --- Parameters ---
-  bool auto_recover_ {false};
+  bool   auto_recover_  {false};
   double takeoff_alt_m_ {2.0};
+  float  hfov_rad_ {2.0F};
+  std::optional<TargetBearing> target_ {};
 
   rclcpp::Subscription<px4_msgs::msg::VehicleStatus>::SharedPtr status_sub_;
   rclcpp::Subscription<uav_interfaces::msg::TargetIntent>::SharedPtr intent_sub_;
