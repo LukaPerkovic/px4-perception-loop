@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <cmath>
 #include <optional>
@@ -81,5 +82,14 @@ inline std::optional<TargetBearing> make_target_bearing(
   const float f_pix  = half_w / std::tan(hfov_rad * 0.5F);
 
   return TargetBearing{ std::atan((center_x - half_w) / f_pix), center_x, image_width };
+}
+
+
+inline float yaw_rate_for_bearing(
+  float bearing_rad, float gain, float deadband_rad, float max_rate
+)
+{
+  if (!(std::fabs(bearing_rad) > deadband_rad)) { return 0.0F; }
+  return std::clamp(gain * bearing_rad, -max_rate, max_rate);
 }
 

@@ -38,7 +38,12 @@ public:
 
     takeoff_alt_m_ = declare_parameter<double>("takeoff_alt_m", 2.0);
     auto_recover_ = declare_parameter<bool>("auto_recover_from_failsafe", false);
-    hfov_rad_ = static_cast<float>(declare_parameter<double>("hfov_rad", 2.0));
+
+    hfov_rad_         = static_cast<float>(declare_parameter<double>("hfov_rad", 2.0));
+    yaw_gain_         = static_cast<float>(declare_parameter<double>("yaw_gain", 0.6));
+    yaw_deadband_rad_ = static_cast<float>(declare_parameter<double>("yaw_deadband_rad", 0.05));
+    max_yaw_rate_     = static_cast<float>(declare_parameter<double>("search_", 0.6));
+    search_yaw_rate_  = static_cast<float>(declare_parameter<double>("search_yaw_rate", 0.6));
 
     RCLCPP_INFO(
       get_logger(), "params: takoff_alt=%.2f m auto_recover=%s",
@@ -124,9 +129,12 @@ private:
       hold_ = *local_pos_;
     }
 
+    float yaw_rate = 0.0F;
+
     if (hold_.has_value()) {
+      yaw_rate = desired_yaw_rate();
       publish_offboard_control_mode(ts);
-      publish_trajectory_setpoint(*hold_, ts);
+      publish_trajectory_setpoint(*hold_, yaw_rate, ts);
     }
 
     const Freshness fs = status_watch_.check(tick_, kStatusStaleTicks);
@@ -166,15 +174,17 @@ private:
       const TargetBearing& t = *target_;
       RCLCPP_INFO_THROTTLE(
         this->get_logger(), *this->get_clock(), 1000,
-        "[M1] cx=%6.1f W=%.0f bearing=%+7.3f rad (%+6.1f deg)",
+        "[M2] cx=%6.1f W=%.0f bearing=%+7.3f rad (%+6.1f deg) -> yawspeed=%+5.2f rad/s",
         static_cast<double>(t.center_x),
         static_cast<double>(t.image_width),
         static_cast<double>(t.bearing_rad),
-        static_cast<double>(t.bearing_rad) * 57.29578
+        static_cast<double>(t.bearing_rad) * 57.29578,
+        static_cast<double>(yaw_rate)
       );
     } else {
       RCLCPP_INFO_THROTTLE(
-        this->get_logger(), *this->get_clock(), 1000, "[M1] no target"
+        this->get_logger(), *this->get_clock(), 1000, "[M2] no target, scan yawspeed=%+5.2f rad/s",
+        static_cast<double>(yaw_rate)
       );
     }
 
@@ -203,12 +213,13 @@ private:
     offboard_mode_pub_->publish(msg);
   }
 
-  void publish_trajectory_setpoint(const NedPoint & point, const uint64_t timestamp)
+  void publish_trajectory_setpoint(const NedPoint & point, float yaw_rate, const uint64_t timestamp)
   {
     px4_msgs::msg::TrajectorySetpoint msg{};
 
     msg.position = {point.x, point.y, point.z};
     msg.yaw = NAN;
+    msg.yawspeed = yaw_rate;
     msg.timestamp = timestamp;
 
     trajectory_setpoint_pub_->publish(msg);
@@ -322,6 +333,15 @@ private:
     return (*ground_z_ - local_pos_->z) > kAirborneAltM;
   }
 
+  float desired_yaw_rate() const
+  {
+    if (goal_ != LinkGoal::FLYING) { return 0.0F; }
+    if (!target_.has_value())      { return search_yaw_rate_; }
+
+    return yaw_rate_for_bearing(
+      target_->bearing_rad, yaw_gain_, yaw_deadband_rad_, max_yaw_rate_);
+  }
+
 
   void publish_vehicle_command(uint16_t command, float param1, float param2, uint64_t timestamp)
   {
@@ -370,6 +390,11 @@ private:
   double takeoff_alt_m_ {2.0};
   float  hfov_rad_ {2.0F};
   std::optional<TargetBearing> target_ {};
+
+  float  yaw_gain_         {0.6F};
+  float  yaw_deadband_rad_ {0.05F};
+  float  max_yaw_rate_     {0.6F};
+  float  search_yaw_rate_  {0.2F};
 
   rclcpp::Subscription<px4_msgs::msg::VehicleStatus>::SharedPtr status_sub_;
   rclcpp::Subscription<uav_interfaces::msg::TargetIntent>::SharedPtr intent_sub_;
