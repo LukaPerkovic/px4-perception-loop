@@ -133,6 +133,26 @@ source /opt/ros/humble/setup.bash
 > found" and sends you debugging the wrong layer entirely.
 > Check with: `echo $AMENT_PREFIX_PATH | tr ':' '\n'`
 
+### 4. Airframe camera patch
+
+The simulated camera needs a +10° downward pitch so a person at 3.5 m sits in frame.
+This is a change to the PX4 airframe model, which lives **outside this repo** — it is
+captured as a diff:
+
+```bash
+cd ~/PX4-Autopilot
+git apply ~/px4-perception-loop/config/typhoon_h480_camera.patch
+make clean && make px4_sitl gazebo-classic_typhoon_h480
+```
+
+The patch edits the `.sdf.jinja` **template**, not the generated `.sdf` — the `.sdf` is
+regenerated at build time and any edit to it is silently lost on the next `make`.
+
+The pitch is applied to the `<sensor><pose>`, not the link or joint pose. The typhoon's
+gimbal controller actively drives link orientation, so rotations applied there are
+cancelled within a frame while translations stick. Worth knowing before you debug a
+camera that "won't tilt."
+
 ## Control law
 
 Pixel offset → bearing, via a pinhole model:
