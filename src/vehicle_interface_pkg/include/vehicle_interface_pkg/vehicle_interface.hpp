@@ -60,7 +60,6 @@ struct StreamWatch
 };
 
 
-
 struct TargetBearing
 {
   float bearing_rad;
@@ -69,19 +68,19 @@ struct TargetBearing
 };
 
 inline std::optional<TargetBearing> make_target_bearing(
-    float center_x,
-    float image_width,
-    float hfov_rad
-  )
+  float center_x,
+  float image_width,
+  float hfov_rad
+)
 {
-  if(!(image_width > 0.0F))                             { return std::nullopt; }
-  if(!(hfov_rad > 0.0F) || !(hfov_rad < 3.14159276F))   { return std::nullopt; }
-  if(!(center_x >= 0.0F) || !(center_x <= image_width)) { return std::nullopt; }
+  if (!(image_width > 0.0F)) {return std::nullopt;}
+  if (!(hfov_rad > 0.0F) || !(hfov_rad < 3.14159276F)) {return std::nullopt;}
+  if (!(center_x >= 0.0F) || !(center_x <= image_width)) {return std::nullopt;}
 
   const float half_w = image_width * 0.5F;
-  const float f_pix  = half_w / std::tan(hfov_rad * 0.5F);
+  const float f_pix = half_w / std::tan(hfov_rad * 0.5F);
 
-  return TargetBearing{ std::atan((center_x - half_w) / f_pix), center_x, image_width };
+  return TargetBearing{std::atan((center_x - half_w) / f_pix), center_x, image_width};
 }
 
 
@@ -89,7 +88,6 @@ inline float yaw_rate_for_bearing(
   float bearing_rad, float gain, float deadband_rad, float max_rate
 )
 {
-  if (!(std::fabs(bearing_rad) > deadband_rad)) { return 0.0F; }
+  if (!(std::fabs(bearing_rad) > deadband_rad)) {return 0.0F;}
   return std::clamp(gain * bearing_rad, -max_rate, max_rate);
 }
-

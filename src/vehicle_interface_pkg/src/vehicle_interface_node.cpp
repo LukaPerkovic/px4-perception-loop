@@ -39,11 +39,11 @@ public:
     takeoff_alt_m_ = declare_parameter<double>("takeoff_alt_m", 2.0);
     auto_recover_ = declare_parameter<bool>("auto_recover_from_failsafe", false);
 
-    hfov_rad_         = static_cast<float>(declare_parameter<double>("hfov_rad", 2.0));
-    yaw_gain_         = static_cast<float>(declare_parameter<double>("yaw_gain", 0.6));
+    hfov_rad_ = static_cast<float>(declare_parameter<double>("hfov_rad", 2.0));
+    yaw_gain_ = static_cast<float>(declare_parameter<double>("yaw_gain", 0.6));
     yaw_deadband_rad_ = static_cast<float>(declare_parameter<double>("yaw_deadband_rad", 0.05));
-    max_yaw_rate_     = static_cast<float>(declare_parameter<double>("search_", 0.6));
-    search_yaw_rate_  = static_cast<float>(declare_parameter<double>("search_yaw_rate", 0.6));
+    max_yaw_rate_ = static_cast<float>(declare_parameter<double>("search_", 0.6));
+    search_yaw_rate_ = static_cast<float>(declare_parameter<double>("search_yaw_rate", 0.6));
 
     RCLCPP_INFO(
       get_logger(), "params: takoff_alt=%.2f m auto_recover=%s",
@@ -151,8 +151,7 @@ private:
     }
 
     const Freshness fi = intent_watch_.check(tick_, kIntentTimeoutTicks);
-    if (fi == Freshness::STALE && goal_ == LinkGoal::FLYING)
-    {
+    if (fi == Freshness::STALE && goal_ == LinkGoal::FLYING) {
       RCLCPP_WARN(get_logger(), "intent_stale - landing");
       set_goal(LinkGoal::LANDING);
     }
@@ -171,7 +170,7 @@ private:
       tick_, to_string(goal_), arming_state_, nav_state_, (int)failsafe_);
 
     if (target_.has_value()) {
-      const TargetBearing& t = *target_;
+      const TargetBearing & t = *target_;
       RCLCPP_INFO_THROTTLE(
         this->get_logger(), *this->get_clock(), 1000,
         "[M2] cx=%6.1f W=%.0f bearing=%+7.3f rad (%+6.1f deg) -> yawspeed=%+5.2f rad/s",
@@ -335,8 +334,8 @@ private:
 
   float desired_yaw_rate() const
   {
-    if (goal_ != LinkGoal::FLYING) { return 0.0F; }
-    if (!target_.has_value())      { return search_yaw_rate_; }
+    if (goal_ != LinkGoal::FLYING) {return 0.0F;}
+    if (!target_.has_value()) {return search_yaw_rate_;}
 
     return yaw_rate_for_bearing(
       target_->bearing_rad, yaw_gain_, yaw_deadband_rad_, max_yaw_rate_);
@@ -386,15 +385,15 @@ private:
   StreamWatch pos_watch_;
 
   // --- Parameters ---
-  bool   auto_recover_  {false};
+  bool auto_recover_  {false};
   double takeoff_alt_m_ {2.0};
-  float  hfov_rad_ {2.0F};
+  float hfov_rad_ {2.0F};
   std::optional<TargetBearing> target_ {};
 
-  float  yaw_gain_         {0.6F};
-  float  yaw_deadband_rad_ {0.05F};
-  float  max_yaw_rate_     {0.6F};
-  float  search_yaw_rate_  {0.2F};
+  float yaw_gain_         {0.6F};
+  float yaw_deadband_rad_ {0.05F};
+  float max_yaw_rate_     {0.6F};
+  float search_yaw_rate_  {0.2F};
 
   rclcpp::Subscription<px4_msgs::msg::VehicleStatus>::SharedPtr status_sub_;
   rclcpp::Subscription<uav_interfaces::msg::TargetIntent>::SharedPtr intent_sub_;

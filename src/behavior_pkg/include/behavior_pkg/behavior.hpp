@@ -34,7 +34,8 @@ inline const char * to_string(State s)
   return "UNKNOWN";
 }
 
-struct TargetObs {
+struct TargetObs
+{
   float center_x     {0.F};
   float center_y     {0.F};
   float size_x       {0.F};

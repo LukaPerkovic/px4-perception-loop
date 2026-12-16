@@ -22,19 +22,19 @@ static uint8_t to_msg_state(State s)
 }
 
 static std::optional<TargetObs> find_target(
-  const vision_msgs::msg::Detection2DArray& msg,
-  const std::string& want_class,
+  const vision_msgs::msg::Detection2DArray & msg,
+  const std::string & want_class,
   double conf_min,
-  float  image_w,
-  float  image_h
+  float image_w,
+  float image_h
 )
 {
-   for (const auto& det : msg.detections) {
-    if (det.results.empty()) { continue; }
-    const auto& hyp = det.results.front().hypothesis;
-    
-    if (hyp.class_id != want_class) { continue; }
-    if (hyp.score     < conf_min) { continue; }
+  for (const auto & det : msg.detections) {
+    if (det.results.empty()) {continue;}
+    const auto & hyp = det.results.front().hypothesis;
+
+    if (hyp.class_id != want_class) {continue;}
+    if (hyp.score < conf_min) {continue;}
 
     return TargetObs{
       static_cast<float>(det.bbox.center.position.x),
@@ -45,8 +45,8 @@ static std::optional<TargetObs> find_target(
       image_w,
       image_h
     };
-   }
-   return std::nullopt;
+  }
+  return std::nullopt;
 }
 
 
@@ -80,14 +80,14 @@ private:
     msg.target_valid = to_msg_state(state_);
 
     if (msg.target_valid) {
-      const TargetObs& t = *last_target_;
-      msg.center_x       = t.center_x;
-      msg.center_y       = t.center_y;
-      msg.size_x         = t.size_x;
-      msg.size_y         = t.size_y;
-      msg.score          = t.score;
-      msg.image_width    = t.image_width;
-      msg.image_height   = t.image_height;
+      const TargetObs & t = *last_target_;
+      msg.center_x = t.center_x;
+      msg.center_y = t.center_y;
+      msg.size_x = t.size_x;
+      msg.size_y = t.size_y;
+      msg.score = t.score;
+      msg.image_width = t.image_width;
+      msg.image_height = t.image_height;
     }
 
     intent_pub_->publish(msg);
@@ -96,21 +96,21 @@ private:
   void on_detections(vision_msgs::msg::Detection2DArray::ConstSharedPtr msg)
   {
 
-    const std::optional<TargetObs> found = 
-    find_target(*msg, target_class_, conf_min_, image_width_, image_height_);
+    const std::optional<TargetObs> found =
+      find_target(*msg, target_class_, conf_min_, image_width_, image_height_);
     if (found.has_value()) {
       last_target_ = found;
     }
 
-    const bool  valid = found.has_value();
-    const Event e     = filter_.check_validity(valid);
-    const State next  = next_state(state_, e);
-    
-    
+    const bool valid = found.has_value();
+    const Event e = filter_.check_validity(valid);
+    const State next = next_state(state_, e);
+
+
     if (next != state_) {
       RCLCPP_INFO(get_logger(), "state %s -> %s", to_string(state_), to_string(next));
     }
-    
+
     state_ = next;
 
     RCLCPP_INFO_THROTTLE(
