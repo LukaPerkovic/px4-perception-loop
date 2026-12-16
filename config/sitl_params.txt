@@ -1,0 +1,10 @@
+# PX4 SITL parameters for px4-perception-loop
+# Apply by pasting into the PX4 shell (the `px4>` prompt in the SITL terminal)
+# Stored in build/px4_sitl_default/rootfs/eeprom/ - not tracked, wiped by `make clean`
+
+param set SIM_BAT_MIN_PCT 50    # floor the simulatd battery; long session otherwise
+param set COM_LOW_BAT_ACT  0    # low battery -> warning only, no RTL
+param set COM_RCL_EXCEPT   4    # bitmask; exempt Offboard from RC-loss failsafe
+param set NAV_RCL_ACT      0    # RC loss action -> disabled
+param set COM_DISARM_LAND  2.0  # auto-disarm 2 s after land detected
+param save
